@@ -1,0 +1,39 @@
+package campaign
+
+import "slices"
+
+// UserId identifies a person's account, as the [Store] knows it.
+type UserId string
+
+// User is a person's account.
+type User struct {
+	// Id identifies the account to the Store.
+	Id UserId
+	// Username is what the person logs in as.
+	Username string
+	// Name is the person's display name.
+	Name string
+}
+
+// Member is someone holding a role in a campaign.
+type Member struct {
+	// User is the person's account.
+	User User
+	// Role is the role they hold.
+	Role Role
+}
+
+// Caller is who is asking for an operation, as their token describes them
+// now.
+type Caller struct {
+	// Admin is a global admin: they can create and retire campaigns, manage
+	// every campaign's members, and ban people.
+	Admin bool
+	// Permissions are what the caller holds in each campaign.
+	Permissions map[Id][]Permission
+}
+
+// canManage reports whether c may change who is in campaign id.
+func (c Caller) canManage(id Id) bool {
+	return c.Admin || slices.Contains(c.Permissions[id], PermissionManage)
+}

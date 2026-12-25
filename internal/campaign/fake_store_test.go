@@ -70,17 +70,11 @@ func (f *fakeStore) holds(id campaign.Id, user campaign.UserId) []campaign.Role 
 	return held
 }
 
-// grantsFor returns campaign id's stored grants, sorted by role, each with
-// its permissions sorted.
+// grantsFor returns campaign id's stored grants, as sortedGrants does.
 func (f *fakeStore) grantsFor(id campaign.Id) []campaign.Grant {
-	var grants []campaign.Grant
-	for _, g := range f.grants {
-		if g.Campaign == id {
-			grants = append(grants, sortedGrant(g))
-		}
-	}
-	slices.SortFunc(grants, compareGrants)
-	return grants
+	return sortedGrants(slices.DeleteFunc(slices.Clone(f.grants), func(g campaign.Grant) bool {
+		return g.Campaign != id
+	}))
 }
 
 func (f *fakeStore) CreateCampaign(_ context.Context, c campaign.Campaign) error {
@@ -227,6 +221,22 @@ func expectedGrants(c campaign.Campaign) []campaign.Grant {
 	}
 	slices.SortFunc(grants, compareGrants)
 	return grants
+}
+
+// sortedGrants returns grants sorted by role, then permissions, each with
+// its permissions sorted.
+func sortedGrants(grants []campaign.Grant) []campaign.Grant {
+	sorted := make([]campaign.Grant, 0, len(grants))
+	for _, g := range grants {
+		sorted = append(sorted, sortedGrant(g))
+	}
+	slices.SortFunc(sorted, func(a, b campaign.Grant) int {
+		if c := compareGrants(a, b); c != 0 {
+			return c
+		}
+		return slices.Compare(a.Permissions, b.Permissions)
+	})
+	return sorted
 }
 
 func sortedGrant(g campaign.Grant) campaign.Grant {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/pixil98/campaign-manager/internal/campaign"
@@ -161,18 +160,4 @@ func TestServiceRetireWaitsForConverge(t *testing.T) {
 	if err := s.Retire(t.Context(), adminCaller, fooId); err != nil {
 		t.Errorf("expected: Retire to go ahead after the pass; received: %v", err)
 	}
-}
-
-func sortedGrants(grants []campaign.Grant) []campaign.Grant {
-	sorted := make([]campaign.Grant, 0, len(grants))
-	for _, g := range grants {
-		sorted = append(sorted, sortedGrant(g))
-	}
-	slices.SortFunc(sorted, func(a, b campaign.Grant) int {
-		if c := compareGrants(a, b); c != 0 {
-			return c
-		}
-		return slices.Compare(a.Permissions, b.Permissions)
-	})
-	return sorted
 }

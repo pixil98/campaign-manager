@@ -61,6 +61,9 @@ type Store interface {
 	// with it. Removing someone who doesn't hold it changes nothing.
 	RemoveMember(ctx context.Context, id Id, r Role, user UserId) error
 
+	// User returns the account of the person who logs in as username, or an
+	// error wrapping [ErrNotFound]. Services' accounts don't count.
+	User(ctx context.Context, username string) (User, error)
 	// Deactivate stops user's account working anywhere, ending its sessions
 	// and tokens, and keeps its memberships. It returns an error wrapping
 	// [ErrNotFound] if there's no such account.

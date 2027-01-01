@@ -474,3 +474,51 @@ func TestServiceBan(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceUser(t *testing.T) {
+	cases := map[string]struct {
+		caller      campaign.Caller
+		username    string
+		expected    campaign.User
+		expectedErr error
+	}{
+		"an admin looks someone up": {
+			caller: adminCaller, username: "foo-user-name",
+			expected: campaign.User{Id: fooUser, Username: "foo-user-name", Name: "Test foo-user"},
+		},
+		"an officer of any campaign looks someone up": {
+			caller: officerOf(barId), username: "foo-user-name",
+			expected: campaign.User{Id: fooUser, Username: "foo-user-name", Name: "Test foo-user"},
+		},
+		"the username is trimmed": {
+			caller: adminCaller, username: " foo-user-name\n",
+			expected: campaign.User{Id: fooUser, Username: "foo-user-name", Name: "Test foo-user"},
+		},
+		"a member who manages nothing may not": {
+			caller: memberOf(fooId), username: "foo-user-name", expectedErr: campaign.ErrForbidden,
+		},
+		"someone with no campaigns may not": {
+			caller: campaign.Caller{}, username: "foo-user-name", expectedErr: campaign.ErrForbidden,
+		},
+		"a username is required": {
+			caller: adminCaller, username: " ", expectedErr: campaign.ErrInvalid,
+		},
+		"an unknown username isn't found": {
+			caller: adminCaller, username: missingId, expectedErr: campaign.ErrNotFound,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			store := newFakeStore()
+			store.seedUser(fooUser)
+			s := newTestService(t, store)
+			received, err := s.User(t.Context(), tc.caller, tc.username)
+			if !errors.Is(err, tc.expectedErr) {
+				t.Fatalf("expected: %v; received: %v", tc.expectedErr, err)
+			}
+			if received != tc.expected {
+				t.Errorf("expected: %v; received: %v", tc.expected, received)
+			}
+		})
+	}
+}

@@ -190,6 +190,15 @@ func (f *fakeStore) Deactivate(_ context.Context, user campaign.UserId) error {
 	return nil
 }
 
+func (f *fakeStore) User(_ context.Context, username string) (campaign.User, error) {
+	for _, u := range f.users {
+		if u.Username == username {
+			return u, nil
+		}
+	}
+	return campaign.User{}, fmt.Errorf("user %q: %w", username, campaign.ErrNotFound)
+}
+
 func (f *fakeStore) Check(_ context.Context) error {
 	return f.checkErr
 }

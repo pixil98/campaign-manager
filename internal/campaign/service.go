@@ -176,6 +176,24 @@ func (s *Service) RemoveMember(ctx context.Context, caller Caller, id Id, user U
 	return s.takeRoles(ctx, id, user, held)
 }
 
+// User returns the account of the person who logs in as username, so they
+// can be given a role. Admins and whoever may manage a campaign may look
+// people up.
+func (s *Service) User(ctx context.Context, caller Caller, username string) (User, error) {
+	if !caller.managesAny() {
+		return User{}, fmt.Errorf("looking up %q: %w", username, ErrForbidden)
+	}
+	username = strings.TrimSpace(username)
+	if username == "" {
+		return User{}, fmt.Errorf("a username is required: %w", ErrInvalid)
+	}
+	u, err := s.store.User(ctx, username)
+	if err != nil {
+		return User{}, fmt.Errorf("looking up %q: %w", username, err)
+	}
+	return u, nil
+}
+
 // Ban deactivates user's account, which ends their sessions and tokens in
 // every app. Their memberships are kept. Only admins may, since it reaches
 // every campaign the person is in.

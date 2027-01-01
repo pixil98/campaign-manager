@@ -48,6 +48,8 @@ type fakeUser struct {
 	username string
 	name     string
 	active   bool
+	// service makes the account a service account, not a person's.
+	service bool
 	// refused makes changing the user fail, as authentik's permission check
 	// does for accounts campaign-manager may not ban.
 	refused bool
@@ -150,6 +152,7 @@ func (f *fakeAuthentik) handler() http.Handler {
 	mux.HandleFunc("PATCH /api/v3/core/groups/{pk}/", f.patchGroup)
 	mux.HandleFunc("POST /api/v3/core/groups/{pk}/add_user/", f.changeMembers(true))
 	mux.HandleFunc("POST /api/v3/core/groups/{pk}/remove_user/", f.changeMembers(false))
+	mux.HandleFunc("GET /api/v3/core/users/", f.listUsers)
 	mux.HandleFunc("PATCH /api/v3/core/users/{pk}/", f.patchUser)
 	return mux
 }
@@ -299,13 +302,42 @@ func (f *fakeAuthentik) patchUser(w http.ResponseWriter, r *http.Request) {
 	if req.IsActive != nil {
 		u.active = *req.IsActive
 	}
-	const date = "2027-01-01T00:00:00Z"
+	writeJSON(w, http.StatusOK, userJSON(u))
+}
+
+// listUsers filters by username and type, and answers in one page.
+func (f *fakeAuthentik) listUsers(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	types := r.URL.Query()["type"]
+	results := []map[string]any{}
+	for _, u := range f.users {
+		kind := "internal"
+		if u.service {
+			kind = "service_account"
+		}
+		if u.username == r.URL.Query().Get("username") && (len(types) == 0 || slices.Contains(types, kind)) {
+			results = append(results, userJSON(u))
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
+		"pagination": map[string]any{
+			"next": 0, "previous": 0, "count": len(results), "current": 1,
+			"total_pages": 1, "start_index": 1, "end_index": len(results),
+		},
+		"results":      results,
+		"autocomplete": map[string]any{},
+	})
+}
+
+func userJSON(u *fakeUser) map[string]any {
+	const date = "2027-01-01T00:00:00Z"
+	return map[string]any{
 		"pk": u.pk, "username": u.username, "name": u.name, "is_active": u.active,
 		"date_joined": date, "is_superuser": false, "groups_obj": []any{}, "roles_obj": []any{},
 		"avatar": "", "uid": u.username, "uuid": u.username, "password_change_date": date,
 		"password_locked": false, "password_device": nil, "last_updated": date,
-	})
+	}
 }
 
 func (f *fakeAuthentik) groupJSON(g *fakeGroup, withUsers bool) map[string]any {

@@ -42,3 +42,13 @@ func (c Caller) canSee(id Id) bool {
 func (c Caller) canManage(id Id) bool {
 	return c.Admin || slices.Contains(c.Permissions[id], PermissionManage)
 }
+
+// managesAny reports whether c may change who is in some campaign.
+func (c Caller) managesAny() bool {
+	for id := range c.Permissions {
+		if c.canManage(id) {
+			return true
+		}
+	}
+	return c.Admin
+}

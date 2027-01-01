@@ -240,6 +240,22 @@ func (s *Store) RemoveMember(ctx context.Context, id campaign.Id, r campaign.Rol
 	return errors.Join(errs...)
 }
 
+// User returns the account of the person who logs in as username, or an
+// error wrapping [campaign.ErrNotFound]. Only internal and external users
+// count, so nobody can give a service account a role.
+func (s *Store) User(ctx context.Context, username string) (campaign.User, error) {
+	people := []api.UserTypeEnum{api.USERTYPEENUM_INTERNAL, api.USERTYPEENUM_EXTERNAL}
+	res, resp, err := s.api.CoreAPI.CoreUsersList(ctx).Username(username).Type_(people).Execute()
+	if err != nil {
+		return campaign.User{}, fmt.Errorf("looking up user %q: %w", username, apiError(resp, err))
+	}
+	if len(res.Results) == 0 {
+		return campaign.User{}, fmt.Errorf("user %q: %w", username, campaign.ErrNotFound)
+	}
+	u := res.Results[0]
+	return campaign.User{Id: userId(u.Pk), Username: u.Username, Name: u.Name}, nil
+}
+
 // Deactivate turns off user's authentik account, which makes authentik end
 // its sessions and revoke its tokens. It returns an error wrapping
 // [campaign.ErrNotFound] if there's no such account.

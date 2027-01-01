@@ -583,3 +583,36 @@ func TestStoreWithService(t *testing.T) {
 		t.Errorf("expected: retiring keeps officers %v; received: %v", []int32{strangerPk}, received)
 	}
 }
+
+func TestStoreUser(t *testing.T) {
+	cases := map[string]struct {
+		username    string
+		expected    campaign.User
+		expectedErr error
+	}{
+		"a person is found by username": {
+			username: "test-member",
+			expected: campaign.User{Id: memberUser, Username: "test-member", Name: "Test Member"},
+		},
+		"an unknown username isn't found": {
+			username: "test-nobody", expectedErr: campaign.ErrNotFound,
+		},
+		"a service account isn't found": {
+			username: "test-service", expectedErr: campaign.ErrNotFound,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, store := newFakeAuthentik(t)
+			seed(f)
+			f.addUser(104, "test-service", "Test Service").service = true
+			received, err := store.User(t.Context(), tc.username)
+			if !errors.Is(err, tc.expectedErr) {
+				t.Fatalf("expected: %v; received: %v", tc.expectedErr, err)
+			}
+			if received != tc.expected {
+				t.Errorf("expected: %v; received: %v", tc.expected, received)
+			}
+		})
+	}
+}

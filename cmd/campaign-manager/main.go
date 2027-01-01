@@ -1,28 +1,30 @@
+// Command campaign-manager serves the website people manage campaigns on,
+// and keeps campaigns' authentik groups in line with the role table. See the
+// README.
 package main
 
 import (
 	"context"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/pixil98/campaign-manager/cmd/campaign-manager/command"
-	"github.com/pixil98/go-service"
 )
 
+const logKeyError = "error"
+
 func main() {
-	slog.Info("creating application")
+	os.Exit(run())
+}
 
-	app, err := service.NewApp(&command.Config{}, command.BuildWorkers)
-	if err != nil {
-		slog.Error("creating application", "error", err)
-		os.Exit(1)
+func run() int {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if err := command.Run(ctx, os.LookupEnv); err != nil {
+		slog.Error("campaign-manager stopped", logKeyError, err)
+		return 1
 	}
-
-	err = app.Run(context.Background())
-	if err != nil {
-		slog.Error("running application", "error", err)
-		os.Exit(1)
-	}
-
-	slog.Info("exiting application")
+	return 0
 }

@@ -1,0 +1,25 @@
+{{define "title"}}Campaigns{{end}}
+{{define "content"}}
+<h1>Campaigns</h1>
+{{if .Campaigns}}
+<table>
+  <thead><tr><th>Name</th><th>State</th></tr></thead>
+  <tbody>
+  {{- range .Campaigns}}
+    <tr><td><a href="/campaigns/{{.Id}}">{{.Name}}</a></td><td>{{.State}}</td></tr>
+  {{- end}}
+  </tbody>
+</table>
+{{else}}
+<p>You're not in any campaigns yet.</p>
+{{end}}
+{{if .Header.Admin}}
+<section>
+  <h2>New campaign</h2>
+  <form method="post" action="/campaigns" class="row">
+    <label>Name <input name="name" required maxlength="200"></label>
+    <button>Create</button>
+  </form>
+</section>
+{{end}}
+{{end}}

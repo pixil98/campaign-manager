@@ -7,18 +7,15 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN go build -o /app/campaign-manager ./cmd/campaign-manager
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/campaign-manager ./cmd/campaign-manager
 
-# Runtime stage
-FROM alpine:latest
+# Runtime stage: no shell or package manager, since campaign-manager holds
+# its login client's secret and can change campaign memberships. Settings come
+# from the environment. Runs as the image's nonroot user.
+FROM gcr.io/distroless/static-debian13:nonroot
 
-WORKDIR /app
-
-COPY --from=build /app/campaign-manager .
-
-# The config holds API tokens, so it is mounted at run time, never built in.
-USER 65534:65534
+COPY --from=build /out/campaign-manager /campaign-manager
 
 EXPOSE 8080
 
-ENTRYPOINT ["/app/campaign-manager", "--config", "/config/config.json"]
+ENTRYPOINT ["/campaign-manager"]

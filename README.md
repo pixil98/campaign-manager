@@ -1,20 +1,19 @@
 # campaign-manager
 
-Creates campaigns and manages who is in them. `mpr` will be its command line.
+Creates campaigns and manages who is in them, through a small website.
 
 campaign-manager keeps no database. Its data lives in authentik groups, and
 the other apps learn it from token claims that authentik builds from those
 groups. campaign-manager is the only thing that writes it.
 
 **This is a rewrite in progress.** So far there's the core,
-`internal/campaign`: the data model and the operations on it, and
-`internal/authentik`, which keeps that data in authentik groups. Still to
-come:
+`internal/campaign`: the data model and the operations on it;
+`internal/authentik`, which keeps that data in authentik groups; and
+`internal/web`, the website people manage campaigns on. Still to come:
 
-- the wiki client, for each campaign's space
-- the HTTP API, which checks each request's token with authentik
-- the `mpr` command line
 - the server command, which also runs the cleanup pass every minute
+- the wiki client, for each campaign's space
+- the `mpr` command line, maybe
 
 ## The model
 

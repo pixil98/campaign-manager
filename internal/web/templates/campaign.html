@@ -1,0 +1,79 @@
+{{define "title"}}{{.Campaign.Name}}{{end}}
+{{define "content"}}
+<p><a href="/">&larr; Campaigns</a></p>
+<h1>{{.Campaign.Name}}{{if .Retired}} <span class="tag">retired</span>{{end}}</h1>
+{{if .CanManage}}
+<h2>Members</h2>
+{{if .Members}}
+<table>
+  <thead><tr><th>Username</th><th>Name</th><th>Role</th><th></th></tr></thead>
+  <tbody>
+  {{- range .Members}}
+    <tr>
+      <td>{{.User.Username}}</td>
+      <td>{{.User.Name}}</td>
+      <td>
+        {{- if $.Retired}}{{.Role}}{{else}}
+        <form method="post" action="/campaigns/{{$.Campaign.Id}}/members/{{.User.Id}}/role" class="inline">
+          <select name="role" aria-label="Role">
+            {{- $role := .Role}}{{range $.Roles}}
+            <option value="{{.}}"{{if eq . $role}} selected{{end}}>{{.}}</option>
+            {{- end}}
+          </select>
+          <button>Change</button>
+        </form>
+        {{- end}}
+      </td>
+      <td class="actions">
+        <form method="post" action="/campaigns/{{$.Campaign.Id}}/members/{{.User.Id}}/remove" class="inline">
+          <button>Remove</button>
+        </form>
+        {{- if $.Header.Admin}}
+        <details class="inline">
+          <summary>Ban&hellip;</summary>
+          <p>Banning turns off their account everywhere, not just here.</p>
+          <form method="post" action="/campaigns/{{$.Campaign.Id}}/members/{{.User.Id}}/ban">
+            <button class="danger">Ban {{.User.Username}}</button>
+          </form>
+        </details>
+        {{- end}}
+      </td>
+    </tr>
+  {{- end}}
+  </tbody>
+</table>
+{{else}}
+<p>No one is in this campaign yet.</p>
+{{end}}
+{{if not .Retired}}
+<section>
+  <h2>Add someone</h2>
+  <form method="post" action="/campaigns/{{.Campaign.Id}}/members" class="row">
+    <label>Username <input name="username" required autocomplete="off"></label>
+    <label>Role
+      <select name="role">
+        {{- range .Roles}}
+        <option value="{{.}}"{{if eq . $.DefaultRole}} selected{{end}}>{{.}}</option>
+        {{- end}}
+      </select>
+    </label>
+    <button>Add</button>
+  </form>
+  <p class="hint">They need an account already. Adding someone who's in the campaign changes their role.</p>
+</section>
+{{end}}
+{{else}}
+<p>You're in this campaign. Its officers manage who else is.</p>
+{{end}}
+{{if and .Header.Admin (not .Retired)}}
+<section class="danger-zone">
+  <details>
+    <summary>Retire this campaign&hellip;</summary>
+    <p>Retiring takes away everyone's access to its map and wiki. Its members stay listed, and it can't be undone here.</p>
+    <form method="post" action="/campaigns/{{.Campaign.Id}}/retire">
+      <button class="danger">Retire {{.Campaign.Name}}</button>
+    </form>
+  </details>
+</section>
+{{end}}
+{{end}}

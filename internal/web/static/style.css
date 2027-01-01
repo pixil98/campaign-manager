@@ -1,0 +1,63 @@
+:root {
+  --fg: #1d1d1f;
+  --muted: #5f6368;
+  --bg: #fafafa;
+  --line: #dadce0;
+  --accent: #2f5d8a;
+  --danger: #b3261e;
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e8eaed;
+    --muted: #9aa0a6;
+    --bg: #1f1f1f;
+    --line: #3c4043;
+    --accent: #8ab4f8;
+    --danger: #f28b82;
+  }
+}
+
+body { margin: 0; color: var(--fg); background: var(--bg); }
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+main { max-width: 56rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+a { color: var(--accent); }
+.brand { font-weight: 600; text-decoration: none; color: var(--fg); }
+.who { color: var(--muted); margin-right: 0.5rem; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.15rem; margin-top: 2rem; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td.actions { white-space: nowrap; }
+
+form.row { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; }
+form.inline, details.inline { display: inline-block; margin: 0; }
+label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); font-size: 0.9rem; }
+input, select, button { font: inherit; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 4px; }
+input, select { color: var(--fg); background: transparent; }
+button { cursor: pointer; background: var(--accent); color: var(--bg); border-color: var(--accent); }
+button.link { background: none; border: none; color: var(--accent); padding: 0; }
+button.danger { background: var(--danger); border-color: var(--danger); }
+summary { cursor: pointer; color: var(--muted); }
+.hint { color: var(--muted); font-size: 0.9rem; }
+.tag {
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  vertical-align: middle;
+}
+.danger-zone { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }

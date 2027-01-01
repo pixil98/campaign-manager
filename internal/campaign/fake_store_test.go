@@ -25,6 +25,8 @@ type fakeStore struct {
 	failPutGrant func(campaign.Grant) error
 	// onCampaigns, when set, is called by Campaigns before it answers.
 	onCampaigns func()
+	// checkErr is what Check returns.
+	checkErr error
 	// writes records each write call, in order.
 	writes []string
 }
@@ -167,7 +169,7 @@ func (f *fakeStore) AddMember(_ context.Context, id campaign.Id, r campaign.Role
 		return fmt.Errorf("campaign %q, role %q: %w", id, r, campaign.ErrNotFound)
 	}
 	if n > 1 {
-		return fmt.Errorf("campaign %q, role %q: %d grants to add to", id, r, n)
+		return fmt.Errorf("campaign %q, role %q: %d grants: %w", id, r, n, campaign.ErrInconsistent)
 	}
 	f.members[membership{campaign: id, role: r, user: user}] = true
 	return nil
@@ -186,6 +188,10 @@ func (f *fakeStore) Deactivate(_ context.Context, user campaign.UserId) error {
 	}
 	f.deactivated[user] = true
 	return nil
+}
+
+func (f *fakeStore) Check(_ context.Context) error {
+	return f.checkErr
 }
 
 func (f *fakeStore) countGrants(id campaign.Id, r campaign.Role) int {

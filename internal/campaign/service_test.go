@@ -362,6 +362,23 @@ func TestServiceSetRole(t *testing.T) {
 	}
 }
 
+func TestServiceSetRoleRefusesDuplicateGrants(t *testing.T) {
+	store := newFakeStore()
+	store.seedCampaign(fooCampaign)
+	store.grants = append(store.grants,
+		campaign.Grant{Campaign: fooId, Role: campaign.RoleMember, Permissions: memberPermissions})
+	store.seedUser(fooUser)
+	s := newTestService(t, store)
+
+	err := s.SetRole(t.Context(), officerOf(fooId), fooId, fooUser, campaign.RoleMember)
+	if !errors.Is(err, campaign.ErrInconsistent) {
+		t.Errorf("expected: %v; received: %v", campaign.ErrInconsistent, err)
+	}
+	if received := store.holds(fooId, fooUser); len(received) != 0 {
+		t.Errorf("expected: no roles held; received: %v", received)
+	}
+}
+
 func TestServiceRemoveMember(t *testing.T) {
 	cases := map[string]struct {
 		caller      campaign.Caller

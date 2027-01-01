@@ -70,7 +70,11 @@ grants nothing it shouldn't. The cleanup pass then finishes the job:
   anything that shouldn't grant any:
   - a grant whose campaign is missing
   - a grant for a role not in the table
-  - two grants for one campaign and role
+  - two grants for one campaign and role. Adding someone to that role fails
+    until the extra one is removed by hand, and removing someone takes them
+    out of every copy.
+  - anything the store finds wrong with how it keeps things itself, such as
+    people added to a campaign's own group directly in Authentik
 
 Creating and retiring campaigns, and the cleanup pass, wait for each other.
 That only holds within one process, so only one campaign-manager runs at a

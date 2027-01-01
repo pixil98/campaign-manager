@@ -10,6 +10,9 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrExists means a campaign with that Id already exists.
 	ErrExists = errors.New("already exists")
+	// ErrInconsistent means stored data breaks a rule only campaign-manager
+	// keeps, such as one grant per campaign and role.
+	ErrInconsistent = errors.New("inconsistent campaign data")
 )
 
 // Store is where campaigns, their grants and their members are kept. Each
@@ -49,14 +52,22 @@ type Store interface {
 	Members(ctx context.Context, id Id) ([]Member, error)
 	// AddMember gives user role r in campaign id. Adding someone who already
 	// holds it changes nothing. It returns an error wrapping [ErrNotFound] if
-	// the user or the campaign's grant for r doesn't exist.
+	// the user or the campaign's grant for r doesn't exist, and one wrapping
+	// [ErrInconsistent] if more than one is stored, since which to add to is
+	// unclear.
 	AddMember(ctx context.Context, id Id, r Role, user UserId) error
-	// RemoveMember takes role r in campaign id away from user. Removing
-	// someone who doesn't hold it changes nothing.
+	// RemoveMember takes role r in campaign id away from user, in every grant
+	// stored for that campaign and role, so a duplicate can't leave them
+	// with it. Removing someone who doesn't hold it changes nothing.
 	RemoveMember(ctx context.Context, id Id, r Role, user UserId) error
 
 	// Deactivate stops user's account working anywhere, ending its sessions
 	// and tokens, and keeps its memberships. It returns an error wrapping
 	// [ErrNotFound] if there's no such account.
 	Deactivate(ctx context.Context, user UserId) error
+
+	// Check reports stored data that breaks a rule of the Store's own, one
+	// [Service] can't see because it's about how the Store keeps things, as
+	// errors wrapping [ErrInconsistent]. It changes nothing.
+	Check(ctx context.Context) error
 }

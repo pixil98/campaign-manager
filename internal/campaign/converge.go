@@ -9,10 +9,6 @@ import (
 	"slices"
 )
 
-// ErrInconsistent means stored data breaks a rule only campaign-manager
-// keeps, such as one grant per campaign and role.
-var ErrInconsistent = errors.New("inconsistent campaign data")
-
 // Converge makes every stored grant match what the role table and its
 // campaign's state say it should be, and stores any grant a campaign lacks,
 // such as one a failed create left out. It changes grants in place and
@@ -24,6 +20,7 @@ var ErrInconsistent = errors.New("inconsistent campaign data")
 //   - a grant for a role not in the role table: its permissions are emptied
 //   - more than one grant for the same campaign and role: all get the
 //     permissions they should have, and which to add members to is unclear
+//   - whatever [Store.Check] reports
 //
 // It carries on past a failed write, and returns every problem and failure
 // joined.
@@ -83,6 +80,9 @@ func (s *Service) Converge(ctx context.Context) error {
 		if err := s.store.PutGrant(ctx, want); err != nil {
 			errs = append(errs, fmt.Errorf("%s: storing it: %w", k, err))
 		}
+	}
+	if err := s.store.Check(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("checking stored data: %w", err))
 	}
 	return errors.Join(errs...)
 }

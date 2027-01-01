@@ -3,6 +3,7 @@ package campaign_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -125,6 +126,20 @@ func TestServiceConvergeCarriesOnPastAFailedWrite(t *testing.T) {
 	}
 	if expected, received := expectedGrants(fooCampaign), store.grantsFor(fooId); !reflect.DeepEqual(expected, received) {
 		t.Errorf("expected: %v; received: %v", expected, received)
+	}
+}
+
+func TestServiceConvergeReportsWhatTheStoreChecks(t *testing.T) {
+	store := newFakeStore()
+	store.campaigns[fooId] = fooCampaign
+	store.checkErr = fmt.Errorf("test check: %w", campaign.ErrInconsistent)
+	s := newTestService(t, store)
+
+	if err := s.Converge(t.Context()); !errors.Is(err, campaign.ErrInconsistent) {
+		t.Errorf("expected: %v; received: %v", campaign.ErrInconsistent, err)
+	}
+	if expected, received := expectedGrants(fooCampaign), store.grantsFor(fooId); !reflect.DeepEqual(expected, received) {
+		t.Errorf("expected: the grants still fixed, %v; received: %v", expected, received)
 	}
 }
 

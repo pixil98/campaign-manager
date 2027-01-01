@@ -35,7 +35,7 @@ type Campaign struct {
 // grants returns what every role in the role table should grant in c.
 func (c Campaign) grants() []Grant {
 	var grants []Grant
-	for _, r := range roles() {
+	for _, r := range Roles() {
 		grants = append(grants, c.grant(r))
 	}
 	return grants

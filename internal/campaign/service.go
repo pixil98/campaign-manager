@@ -114,7 +114,7 @@ func (s *Service) Retire(ctx context.Context, caller Caller, id Id) error {
 // Members returns who holds which role in campaign id, by username. Admins
 // and whoever may manage the campaign may ask.
 func (s *Service) Members(ctx context.Context, caller Caller, id Id) ([]Member, error) {
-	if !caller.canManage(id) {
+	if !caller.CanManage(id) {
 		return nil, fmt.Errorf("listing members of campaign %q: %w", id, ErrForbidden)
 	}
 	members, err := s.store.Members(ctx, id)
@@ -135,7 +135,7 @@ func (s *Service) SetRole(ctx context.Context, caller Caller, id Id, user UserId
 	if !r.valid() {
 		return fmt.Errorf("role %q: %w", r, ErrInvalid)
 	}
-	if !caller.canManage(id) {
+	if !caller.CanManage(id) {
 		return fmt.Errorf("changing members of campaign %q: %w", id, ErrForbidden)
 	}
 	c, err := s.store.Campaign(ctx, id)
@@ -166,7 +166,7 @@ func (s *Service) SetRole(ctx context.Context, caller Caller, id Id, user UserId
 // someone who isn't in it changes nothing. Admins and whoever may manage the
 // campaign may, retired or not.
 func (s *Service) RemoveMember(ctx context.Context, caller Caller, id Id, user UserId) error {
-	if !caller.canManage(id) {
+	if !caller.CanManage(id) {
 		return fmt.Errorf("changing members of campaign %q: %w", id, ErrForbidden)
 	}
 	held, err := s.rolesOf(ctx, id, user)

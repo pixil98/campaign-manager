@@ -38,8 +38,8 @@ func roleTable() map[Role][]Permission {
 	}
 }
 
-// roles returns every role in the role table, sorted.
-func roles() []Role {
+// Roles returns every role in the role table, sorted.
+func Roles() []Role {
 	return slices.Sorted(maps.Keys(roleTable()))
 }
 

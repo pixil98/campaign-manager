@@ -7,10 +7,10 @@ the other apps learn it from token claims that authentik builds from those
 groups. campaign-manager is the only thing that writes it.
 
 **This is a rewrite in progress.** So far there's the core,
-`internal/campaign`: the data model and the operations on it, tested against
-an in-memory store. Still to come:
+`internal/campaign`: the data model and the operations on it, and
+`internal/authentik`, which keeps that data in authentik groups. Still to
+come:
 
-- the authentik store
 - the wiki client, for each campaign's space
 - the HTTP API, which checks each request's token with authentik
 - the `mpr` command line

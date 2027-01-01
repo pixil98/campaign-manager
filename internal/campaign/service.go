@@ -76,9 +76,7 @@ func (s *Service) Campaigns(ctx context.Context, caller Caller) ([]Campaign, err
 	if err != nil {
 		return nil, fmt.Errorf("listing campaigns: %w", err)
 	}
-	campaigns = slices.DeleteFunc(campaigns, func(c Campaign) bool {
-		return !caller.Admin && len(caller.Permissions[c.Id]) == 0
-	})
+	campaigns = slices.DeleteFunc(campaigns, func(c Campaign) bool { return !caller.canSee(c.Id) })
 	slices.SortFunc(campaigns, func(a, b Campaign) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Id, b.Id))
 	})
@@ -151,15 +149,11 @@ func (s *Service) SetRole(ctx context.Context, caller Caller, id Id, user UserId
 	if err != nil {
 		return err
 	}
-	for _, h := range held {
-		if h == r {
-			continue
-		}
-		if err := s.store.RemoveMember(ctx, id, h, user); err != nil {
-			return fmt.Errorf("taking role %q in campaign %q from %q: %w", h, id, user, err)
-		}
+	holds := slices.Contains(held, r)
+	if err := s.takeRoles(ctx, id, user, slices.DeleteFunc(held, func(h Role) bool { return h == r })); err != nil {
+		return err
 	}
-	if slices.Contains(held, r) {
+	if holds {
 		return nil
 	}
 	if err := s.store.AddMember(ctx, id, r, user); err != nil {
@@ -179,12 +173,7 @@ func (s *Service) RemoveMember(ctx context.Context, caller Caller, id Id, user U
 	if err != nil {
 		return err
 	}
-	for _, h := range held {
-		if err := s.store.RemoveMember(ctx, id, h, user); err != nil {
-			return fmt.Errorf("taking role %q in campaign %q from %q: %w", h, id, user, err)
-		}
-	}
-	return nil
+	return s.takeRoles(ctx, id, user, held)
 }
 
 // Ban deactivates user's account, which ends their sessions and tokens in
@@ -215,11 +204,21 @@ func (s *Service) rolesOf(ctx context.Context, id Id, user UserId) ([]Role, erro
 	return held, nil
 }
 
+// takeRoles takes every role in taken, in campaign id, away from user.
+func (s *Service) takeRoles(ctx context.Context, id Id, user UserId, taken []Role) error {
+	for _, r := range taken {
+		if err := s.store.RemoveMember(ctx, id, r, user); err != nil {
+			return fmt.Errorf("taking role %q in campaign %q from %q: %w", r, id, user, err)
+		}
+	}
+	return nil
+}
+
 // putGrants stores what every role should grant in c.
 func (s *Service) putGrants(ctx context.Context, c Campaign) error {
-	for _, r := range roles() {
-		if err := s.store.PutGrant(ctx, c.grant(r)); err != nil {
-			return fmt.Errorf("storing the %q grant: %w", r, err)
+	for _, g := range c.grants() {
+		if err := s.store.PutGrant(ctx, g); err != nil {
+			return fmt.Errorf("storing the %q grant: %w", g.Role, err)
 		}
 	}
 	return nil

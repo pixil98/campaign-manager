@@ -13,11 +13,11 @@ func TestServiceConverge(t *testing.T) {
 	read := []campaign.Permission{campaign.PermissionRead}
 	retired := campaign.Campaign{Id: fooId, Name: "Foo", State: campaign.StateRetired}
 	cases := map[string]struct {
-		campaigns          []campaign.Campaign
-		grants             []campaign.Grant
-		expected           []campaign.Grant
-		expectInconsistent bool
-		expectedWrites     int
+		campaigns      []campaign.Campaign
+		grants         []campaign.Grant
+		expected       []campaign.Grant
+		expectedErr    error
+		expectedWrites int
 	}{
 		"grants that match the role table are left alone": {
 			campaigns: []campaign.Campaign{fooCampaign},
@@ -36,8 +36,12 @@ func TestServiceConverge(t *testing.T) {
 		"permissions in another order still match": {
 			campaigns: []campaign.Campaign{fooCampaign},
 			grants: []campaign.Grant{
-				{Campaign: fooId, Role: campaign.RoleMember, Permissions: []campaign.Permission{"write", "read"}},
-				{Campaign: fooId, Role: campaign.RoleOfficer, Permissions: []campaign.Permission{"write", "read", "manage"}},
+				{Campaign: fooId, Role: campaign.RoleMember, Permissions: []campaign.Permission{
+					campaign.PermissionWrite, campaign.PermissionRead,
+				}},
+				{Campaign: fooId, Role: campaign.RoleOfficer, Permissions: []campaign.Permission{
+					campaign.PermissionWrite, campaign.PermissionRead, campaign.PermissionManage,
+				}},
 			},
 			expected: expectedGrants(fooCampaign),
 		},
@@ -54,18 +58,18 @@ func TestServiceConverge(t *testing.T) {
 			expectedWrites: 2,
 		},
 		"a grant whose campaign is missing is emptied and reported": {
-			grants:             []campaign.Grant{{Campaign: fooId, Role: campaign.RoleOfficer, Permissions: officerPermissions}},
-			expected:           []campaign.Grant{{Campaign: fooId, Role: campaign.RoleOfficer}},
-			expectInconsistent: true,
-			expectedWrites:     1,
+			grants:         []campaign.Grant{{Campaign: fooId, Role: campaign.RoleOfficer, Permissions: officerPermissions}},
+			expected:       []campaign.Grant{{Campaign: fooId, Role: campaign.RoleOfficer}},
+			expectedErr:    campaign.ErrInconsistent,
+			expectedWrites: 1,
 		},
 		"a grant for a role not in the role table is emptied and reported": {
 			campaigns: []campaign.Campaign{fooCampaign},
 			grants: append(expectedGrants(fooCampaign),
-				campaign.Grant{Campaign: fooId, Role: "test-role", Permissions: officerPermissions}),
-			expected:           append(expectedGrants(fooCampaign), campaign.Grant{Campaign: fooId, Role: "test-role"}),
-			expectInconsistent: true,
-			expectedWrites:     1,
+				campaign.Grant{Campaign: fooId, Role: testRole, Permissions: officerPermissions}),
+			expected:       append(expectedGrants(fooCampaign), campaign.Grant{Campaign: fooId, Role: testRole}),
+			expectedErr:    campaign.ErrInconsistent,
+			expectedWrites: 1,
 		},
 		"two grants for one role are both fixed and reported": {
 			campaigns: []campaign.Campaign{fooCampaign},
@@ -73,8 +77,8 @@ func TestServiceConverge(t *testing.T) {
 				campaign.Grant{Campaign: fooId, Role: campaign.RoleMember, Permissions: officerPermissions}),
 			expected: append(expectedGrants(fooCampaign),
 				campaign.Grant{Campaign: fooId, Role: campaign.RoleMember, Permissions: memberPermissions}),
-			expectInconsistent: true,
-			expectedWrites:     1,
+			expectedErr:    campaign.ErrInconsistent,
+			expectedWrites: 1,
 		},
 	}
 	for name, test := range cases {
@@ -86,12 +90,8 @@ func TestServiceConverge(t *testing.T) {
 			store.grants = test.grants
 			s := newTestService(t, store)
 
-			err := s.Converge(t.Context())
-			if errors.Is(err, campaign.ErrInconsistent) != test.expectInconsistent {
-				t.Errorf("expected: inconsistent %t; received: %v", test.expectInconsistent, err)
-			}
-			if !test.expectInconsistent && err != nil {
-				t.Errorf("expected: no error; received: %v", err)
+			if err := s.Converge(t.Context()); !errors.Is(err, test.expectedErr) {
+				t.Errorf("expected: %v; received: %v", test.expectedErr, err)
 			}
 			expected := sortedGrants(test.expected)
 			if received := sortedGrants(store.grants); !reflect.DeepEqual(expected, received) {

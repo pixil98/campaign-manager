@@ -44,15 +44,14 @@ func (s *Service) Converge(ctx context.Context) error {
 
 	stored := make(map[grantKey][]Grant)
 	for _, g := range grants {
-		k := grantKey{campaign: g.Campaign, role: g.Role}
-		stored[k] = append(stored[k], g)
+		stored[g.key()] = append(stored[g.key()], g)
 	}
+	byId := make(map[Id]Campaign, len(campaigns))
 	wanted := make(map[grantKey]Grant)
-	exists := make(map[Id]bool)
 	for _, c := range campaigns {
-		exists[c.Id] = true
-		for _, r := range roles() {
-			wanted[grantKey{campaign: c.Id, role: r}] = c.grant(r)
+		byId[c.Id] = c
+		for _, g := range c.grants() {
+			wanted[g.key()] = g
 		}
 	}
 
@@ -61,13 +60,15 @@ func (s *Service) Converge(ctx context.Context) error {
 		if _, ok := wanted[k]; ok {
 			continue
 		}
-		// A grant nothing should have: it should grant nothing.
-		wanted[k] = Grant{Campaign: k.campaign, Role: k.role}
-		if !exists[k.campaign] {
+		c, ok := byId[k.campaign]
+		if ok {
+			errs = append(errs, fmt.Errorf("%s: the role isn't in the role table: %w", k, ErrInconsistent))
+		} else {
+			// A campaign that doesn't exist has no state, so it grants nothing.
+			c = Campaign{Id: k.campaign}
 			errs = append(errs, fmt.Errorf("%s: its campaign is missing: %w", k, ErrInconsistent))
-			continue
 		}
-		errs = append(errs, fmt.Errorf("%s: the role isn't in the role table: %w", k, ErrInconsistent))
+		wanted[k] = c.grant(k.role)
 	}
 
 	for _, k := range slices.SortedFunc(maps.Keys(wanted), grantKey.compare) {
@@ -75,9 +76,8 @@ func (s *Service) Converge(ctx context.Context) error {
 		if len(have) > 1 {
 			errs = append(errs, fmt.Errorf("%s: %d grants: %w", k, len(have), ErrInconsistent))
 		}
-		if len(have) > 0 && !slices.ContainsFunc(have, func(g Grant) bool {
-			return !samePermissions(g.Permissions, want.Permissions)
-		}) {
+		differs := func(g Grant) bool { return !samePermissions(g.Permissions, want.Permissions) }
+		if len(have) > 0 && !slices.ContainsFunc(have, differs) {
 			continue
 		}
 		if err := s.store.PutGrant(ctx, want); err != nil {
@@ -91,6 +91,10 @@ func (s *Service) Converge(ctx context.Context) error {
 type grantKey struct {
 	campaign Id
 	role     Role
+}
+
+func (g Grant) key() grantKey {
+	return grantKey{campaign: g.Campaign, role: g.Role}
 }
 
 func (k grantKey) String() string {

@@ -206,21 +206,17 @@ var (
 	memberPermissions = []campaign.Permission{campaign.PermissionRead, campaign.PermissionWrite}
 )
 
-// expectedGrants is what the role table says c's grants are, sorted by role.
+// expectedGrants is what the role table says c's grants are, as sortedGrants
+// returns them.
 func expectedGrants(c campaign.Campaign) []campaign.Grant {
-	var grants []campaign.Grant
-	for r, permissions := range map[campaign.Role][]campaign.Permission{
-		campaign.RoleOfficer: officerPermissions,
-		campaign.RoleMember:  memberPermissions,
-	} {
-		g := campaign.Grant{Campaign: c.Id, Role: r}
-		if c.State == campaign.StateActive {
-			g.Permissions = permissions
-		}
-		grants = append(grants, sortedGrant(g))
+	member, officer := memberPermissions, officerPermissions
+	if c.State != campaign.StateActive {
+		member, officer = nil, nil
 	}
-	slices.SortFunc(grants, compareGrants)
-	return grants
+	return []campaign.Grant{
+		{Campaign: c.Id, Role: campaign.RoleMember, Permissions: member},
+		{Campaign: c.Id, Role: campaign.RoleOfficer, Permissions: officer},
+	}
 }
 
 // sortedGrants returns grants sorted by role, then permissions, each with
@@ -228,24 +224,13 @@ func expectedGrants(c campaign.Campaign) []campaign.Grant {
 func sortedGrants(grants []campaign.Grant) []campaign.Grant {
 	sorted := make([]campaign.Grant, 0, len(grants))
 	for _, g := range grants {
-		sorted = append(sorted, sortedGrant(g))
+		g.Permissions = slices.Sorted(slices.Values(g.Permissions))
+		sorted = append(sorted, g)
 	}
 	slices.SortFunc(sorted, func(a, b campaign.Grant) int {
-		if c := compareGrants(a, b); c != 0 {
-			return c
-		}
-		return slices.Compare(a.Permissions, b.Permissions)
+		return cmp.Or(cmp.Compare(a.Role, b.Role), slices.Compare(a.Permissions, b.Permissions))
 	})
 	return sorted
-}
-
-func sortedGrant(g campaign.Grant) campaign.Grant {
-	g.Permissions = slices.Sorted(slices.Values(g.Permissions))
-	return g
-}
-
-func compareGrants(a, b campaign.Grant) int {
-	return cmp.Compare(a.Role, b.Role)
 }
 
 var errTest = errors.New("test failure")

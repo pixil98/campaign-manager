@@ -15,13 +15,19 @@ import (
 const (
 	fooId   campaign.Id     = "foo"
 	barId   campaign.Id     = "bar"
+	bazId   campaign.Id     = "baz"
 	fooUser campaign.UserId = "foo-user"
 	barUser campaign.UserId = "bar-user"
+	// missingId is no campaign's or account's Id.
+	missingId = "test-missing"
+	// testRole isn't in the role table.
+	testRole campaign.Role = "test-role"
 )
 
 var (
 	fooCampaign = campaign.Campaign{Id: fooId, Name: "Foo", State: campaign.StateActive}
 	barCampaign = campaign.Campaign{Id: barId, Name: "Bar", State: campaign.StateActive}
+	bazCampaign = campaign.Campaign{Id: bazId, Name: "Baz", State: campaign.StateRetired}
 	idPattern   = regexp.MustCompile(`^[a-z0-9]{8}$`)
 )
 
@@ -112,14 +118,13 @@ func TestServiceCreateLeavesAFailedGrantToConverge(t *testing.T) {
 }
 
 func TestServiceCampaigns(t *testing.T) {
-	retired := campaign.Campaign{Id: "baz", Name: "Baz", State: campaign.StateRetired}
 	cases := map[string]struct {
 		caller   campaign.Caller
 		expected []campaign.Campaign
 	}{
 		"an admin sees every campaign, by name": {
 			caller:   adminCaller,
-			expected: []campaign.Campaign{barCampaign, retired, fooCampaign},
+			expected: []campaign.Campaign{barCampaign, bazCampaign, fooCampaign},
 		},
 		"anyone else sees the campaigns they hold a permission in": {
 			caller:   memberOf(fooId),
@@ -135,7 +140,7 @@ func TestServiceCampaigns(t *testing.T) {
 			store := newFakeStore()
 			store.seedCampaign(fooCampaign)
 			store.seedCampaign(barCampaign)
-			store.seedCampaign(retired)
+			store.seedCampaign(bazCampaign)
 			s := newTestService(t, store)
 
 			received, err := s.Campaigns(t.Context(), test.caller)
@@ -160,7 +165,7 @@ func TestServiceRetire(t *testing.T) {
 			caller: officerOf(fooId), id: fooId, expectedErr: campaign.ErrForbidden,
 		},
 		"a missing campaign can't be retired": {
-			caller: adminCaller, id: "test-missing", expectedErr: campaign.ErrNotFound,
+			caller: adminCaller, id: missingId, expectedErr: campaign.ErrNotFound,
 		},
 	}
 	for name, test := range cases {
@@ -249,7 +254,6 @@ func TestServiceMembers(t *testing.T) {
 }
 
 func TestServiceSetRole(t *testing.T) {
-	retired := campaign.Campaign{Id: "baz", Name: "Baz", State: campaign.StateRetired}
 	cases := map[string]struct {
 		caller         campaign.Caller
 		id             campaign.Id
@@ -313,19 +317,19 @@ func TestServiceSetRole(t *testing.T) {
 		},
 		"nobody can add people to a retired campaign": {
 			caller:      adminCaller,
-			id:          retired.Id,
+			id:          bazId,
 			role:        campaign.RoleMember,
 			expectedErr: campaign.ErrRetired,
 		},
 		"the role has to be in the role table": {
 			caller:      adminCaller,
 			id:          fooId,
-			role:        "test-role",
+			role:        testRole,
 			expectedErr: campaign.ErrInvalid,
 		},
 		"a missing campaign can't be added to": {
 			caller:      adminCaller,
-			id:          "test-missing",
+			id:          missingId,
 			role:        campaign.RoleMember,
 			expectedErr: campaign.ErrNotFound,
 		},
@@ -334,7 +338,7 @@ func TestServiceSetRole(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			store := newFakeStore()
 			store.seedCampaign(fooCampaign)
-			store.seedCampaign(retired)
+			store.seedCampaign(bazCampaign)
 			store.seedUser(fooUser)
 			for _, r := range test.held {
 				store.seedMember(test.id, r, fooUser)
@@ -359,7 +363,6 @@ func TestServiceSetRole(t *testing.T) {
 }
 
 func TestServiceRemoveMember(t *testing.T) {
-	retired := campaign.Campaign{Id: "baz", Name: "Baz", State: campaign.StateRetired}
 	cases := map[string]struct {
 		caller      campaign.Caller
 		id          campaign.Id
@@ -377,7 +380,7 @@ func TestServiceRemoveMember(t *testing.T) {
 		},
 		"an admin removes someone from a retired campaign": {
 			caller: adminCaller,
-			id:     retired.Id,
+			id:     bazId,
 			held:   []campaign.Role{campaign.RoleMember},
 		},
 		"a member can't remove people": {
@@ -388,7 +391,7 @@ func TestServiceRemoveMember(t *testing.T) {
 		},
 		"a missing campaign has nobody to remove": {
 			caller:      adminCaller,
-			id:          "test-missing",
+			id:          missingId,
 			expectedErr: campaign.ErrNotFound,
 		},
 	}
@@ -396,7 +399,7 @@ func TestServiceRemoveMember(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			store := newFakeStore()
 			store.seedCampaign(fooCampaign)
-			store.seedCampaign(retired)
+			store.seedCampaign(bazCampaign)
 			store.seedUser(fooUser)
 			store.seedUser(barUser)
 			for _, r := range test.held {
@@ -431,7 +434,7 @@ func TestServiceBan(t *testing.T) {
 	}{
 		"an admin bans someone":             {caller: adminCaller, user: fooUser},
 		"an officer can't ban anyone":       {caller: officerOf(fooId), user: fooUser, expectedErr: campaign.ErrForbidden},
-		"a missing account can't be banned": {caller: adminCaller, user: "test-missing", expectedErr: campaign.ErrNotFound},
+		"a missing account can't be banned": {caller: adminCaller, user: missingId, expectedErr: campaign.ErrNotFound},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {

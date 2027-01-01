@@ -1,6 +1,9 @@
 package campaign
 
-import "crypto/rand"
+import (
+	"crypto/rand"
+	"strings"
+)
 
 // Id identifies a campaign. campaign-manager generates it, so it can't name
 // the employer: a campaign's existence is itself sensitive, and its Id appears
@@ -29,6 +32,15 @@ type Campaign struct {
 	State State
 }
 
+// grants returns what every role in the role table should grant in c.
+func (c Campaign) grants() []Grant {
+	var grants []Grant
+	for _, r := range roles() {
+		grants = append(grants, c.grant(r))
+	}
+	return grants
+}
+
 // grant returns what r should grant in c: the role table's permissions while
 // c is active, and none in any other state or for a role not in the table.
 func (c Campaign) grant(r Role) Grant {
@@ -52,25 +64,11 @@ type Grant struct {
 	Permissions []Permission
 }
 
-const (
-	idLength   = 8
-	idAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
-	// idByteLimit is the largest multiple of len(idAlphabet) a byte can hold.
-	// Bytes from it up are drawn again, so every character is equally likely.
-	idByteLimit = 256 - 256%len(idAlphabet)
-)
+// idLength is how many characters an Id has. Each is one of 32, so an Id
+// holds 40 random bits.
+const idLength = 8
 
-// newId returns a random Id of lowercase letters and digits.
+// newId returns a random Id of lowercase letters and the digits 2 to 7.
 func newId() Id {
-	id := make([]byte, 0, idLength)
-	var b [1]byte
-	for len(id) < idLength {
-		// crypto/rand.Read never returns an error: it crashes the program instead.
-		_, _ = rand.Read(b[:])
-		if int(b[0]) >= idByteLimit {
-			continue
-		}
-		id = append(id, idAlphabet[int(b[0])%len(idAlphabet)])
-	}
-	return Id(id)
+	return Id(strings.ToLower(rand.Text()[:idLength]))
 }
